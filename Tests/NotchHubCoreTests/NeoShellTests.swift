@@ -27,6 +27,25 @@ struct NeoShellTests {
         #expect(parsed?.accessibility == nil && parsed?.version?.count == 32 && parsed?.hotkey == nil)
     }
 
+    @Test("Brains & Keys yields only to the connected shell, including Preview outside Applications")
+    func activationTarget() {
+        let normal: (Int32, String?) = (31, "com.arnav.neo")
+        let preview: (Int32, String?) = (52, "com.arnav.neo.preview")
+        let other: (Int32, String?) = (89, "com.arnav.neo.preview.helper")
+        let owner = NeoShellStatus(app: true, shellPID: preview.0)
+        #expect(owner.activationPID(in: [normal, preview, other]) == preview.0)
+        #expect(NeoShellStatus(app: true, shellPID: normal.0).activationPID(in: [preview, normal]) == normal.0)
+        #expect(owner.activationPID(in: [normal]) == nil)
+        #expect(owner.activationPID(in: [(preview.0, other.1), normal]) == nil)
+        #expect(owner.activationPID(in: [(preview.0, nil)]) == nil)
+        // Legacy cores do not identify the shell. Only one match is safe.
+        #expect(ready.activationPID(in: [other, preview]) == preview.0)
+        #expect(ready.activationPID(in: [normal, other]) == normal.0)
+        #expect(ready.activationPID(in: [normal, preview]) == nil)
+        #expect(ready.activationPID(in: [other]) == nil)
+        #expect(NeoShellStatus().activationPID(in: [normal]) == nil)
+    }
+
     @Test("each action is one shell command, by NEO's own names")
     func commands() {
         #expect(NeoShellAction.show.command == #"{"cmd":"shell","action":"show"}"#)

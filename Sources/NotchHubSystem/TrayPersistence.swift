@@ -23,12 +23,6 @@ public enum TrayPersistence {
         baseDirectory().appendingPathComponent("tray.json")
     }
 
-    /// Where copied images USED to be kept, before the Tray became text-only.
-    /// Retained solely so `load` can delete it.
-    private static func legacyImageDirectory() -> URL {
-        baseDirectory().appendingPathComponent("TrayImages", isDirectory: true)
-    }
-
     /// The format this build writes. A file written by any other version is not
     /// migrated — it is discarded (see `load`).
     static let schemaVersion = 2
@@ -41,7 +35,10 @@ public enum TrayPersistence {
 
     /// Writes the store, creating its directory if needed.
     public static func save(_ store: TrayStore) {
-        let url = fileURL()
+        save(store, to: fileURL())
+    }
+
+    static func save(_ store: TrayStore, to url: URL) {
         do {
             try ensureDirectory(url.deletingLastPathComponent())
             let data = try JSONEncoder().encode(Stored(version: schemaVersion, clips: store.clips))
@@ -60,9 +57,12 @@ public enum TrayPersistence {
     /// entries had silently vanished. The old image directory goes with it, so
     /// nothing is left behind on disk from a feature that no longer exists.
     public static func load() -> TrayStore {
-        let url = fileURL()
+        load(from: fileURL())
+    }
+
+    static func load(from url: URL) -> TrayStore {
         guard let data = try? Data(contentsOf: url) else {
-            discardLegacyImages()
+            discardLegacyImages(beside: url)
             return TrayStore()
         }
         guard let stored = try? JSONDecoder().decode(Stored.self, from: data),
@@ -76,11 +76,11 @@ public enum TrayPersistence {
     /// Removes a Tray written by an older build, and everything it referenced.
     private static func discardLegacy(at url: URL) {
         try? FileManager.default.removeItem(at: url)
-        discardLegacyImages()
+        discardLegacyImages(beside: url)
     }
 
-    private static func discardLegacyImages() {
-        let directory = legacyImageDirectory()
+    private static func discardLegacyImages(beside url: URL) {
+        let directory = url.deletingLastPathComponent().appendingPathComponent("TrayImages", isDirectory: true)
         guard FileManager.default.fileExists(atPath: directory.path) else { return }
         try? FileManager.default.removeItem(at: directory)
     }

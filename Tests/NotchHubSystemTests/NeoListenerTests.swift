@@ -60,6 +60,29 @@ struct NeoListenerParsingTests {
         #expect(NeoListener.shellStatus(in: "not json") == nil)
     }
 
+    @Test("the shell PID is a positive integer from a live shell, in the hello or a status update")
+    func shellOwner() {
+        let shell = #"{"running":true,"app":true,"shell_pid":537}"#
+        #expect(NeoListener.shellStatus(in: #"{"type":"hello","data":{"shell":\#(shell)}}"#)?.shellPID == 537)
+        #expect(NeoListener.shellStatus(in: #"{"type":"shell_status","data":\#(shell)}"#)?.shellPID == 537)
+        #expect(NeoListener.shellStatus(in: #"{"type":"shell_status","data":{"running":true,"app":false,"shell_pid":537}}"#)?.shellPID == nil)
+        for pid in ["0", "-1", "true", "null", "1.5", "2147483648", "\"537\""] {
+            let invalid = #"{"type":"shell_status","data":{"running":true,"app":true,"shell_pid":\#(pid)}}"#
+            #expect(NeoListener.shellStatus(in: invalid)?.shellPID == nil)
+        }
+    }
+
+    @Test("only a fresh keys_opening event signals a handoff to Brains & Keys")
+    func keysOpening() {
+        let opening = #"{"type":"keys_opening","data":{}}"#
+        #expect(NeoListener.facts(in: opening) == [.keysOpening])
+        #expect(NeoListener.facts(in: #"{"type":"keys_opening","data":{"shell_pid":99}}"#).isEmpty)
+        #expect(NeoListener.facts(in: #"{"type":"keys_opening"}"#).isEmpty)
+        #expect(NeoListener.facts(in: #"{"type":"hello","data":{"recent":[\#(opening)]}}"#).isEmpty)
+        #expect(NeoListener.facts(in: #"{"type":"open_keys_result","data":{"ok":false}}"#).isEmpty)
+        #expect(NeoListener.facts(in: #"{"type":"shell_result","data":{"action":"settings","ok":true}}"#).isEmpty)
+    }
+
     @Test("where “Listen for Neo” stands is read from the hello and from a settings event, and from nothing else")
     func coreSettings() {
         // The hello says it; a settings event says it again whenever it is switched.

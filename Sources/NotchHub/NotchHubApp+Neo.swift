@@ -39,6 +39,14 @@ extension NotchHubApp {
     /// A fact from the core: update NEO's presence and the panel, re-pose the
     /// pet, and plan their next change.
     func neoReceive(_ fact: NeoFact) {
+        // The embedded page asks the core directly. Its notification only
+        // folds an open chat, never another panel or a second shell request.
+        if fact == .keysOpening {
+            guard panel == .neo else { return }
+            closeNeoPanel()
+            yieldToNeoApp()
+            return
+        }
         let now = Date()
         let wasPresent = neoPresent
         let wasConfirming = neoConfirmShowing

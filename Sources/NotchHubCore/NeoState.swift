@@ -74,6 +74,8 @@ public enum NeoFact: Equatable, Sendable {
     /// NEO was summoned by hand — the hotkey, the menu-bar item, its orb —
     /// rather than by its wake word: the user asked to see it.
     case woke
+    /// The core forwarded a request to show the shell's Brains & Keys window.
+    case keysOpening
     /// NEO staged a confirmation and waits for the user's OK (`confirm`, or
     /// the one still pending in the `hello`): the island's Allow / Cancel.
     case confirm(NeoConfirmCard)

@@ -19,6 +19,9 @@ import Foundation
 public struct NeoShellStatus: Equatable, Sendable {
     /// Whether NEO.app's shell is there to report, and to act.
     public var app: Bool
+    /// The shell attached to this core, when reported. Preview and the
+    /// installed app share a core address, but run as different applications.
+    public var shellPID: Int32?
     public var accessibility: Bool?
     public var screenRecording: Bool?
     public var openAtLogin: Bool?
@@ -28,9 +31,11 @@ public struct NeoShellStatus: Equatable, Sendable {
 
     public init(
         app: Bool = false, accessibility: Bool? = nil, screenRecording: Bool? = nil,
-        openAtLogin: Bool? = nil, version: String? = nil, hotkey: String? = nil
+        openAtLogin: Bool? = nil, version: String? = nil, hotkey: String? = nil,
+        shellPID: Int32? = nil
     ) {
         self.app = app
+        self.shellPID = shellPID
         self.accessibility = accessibility
         self.screenRecording = screenRecording
         self.openAtLogin = openAtLogin
@@ -44,11 +49,28 @@ public struct NeoShellStatus: Equatable, Sendable {
     public init?(payload: [String: Any]) {
         guard payload["running"] as? Bool == true else { return nil }
         app = payload["app"] as? Bool ?? false
+        if app, let number = payload["shell_pid"] as? NSNumber,
+           CFGetTypeID(number) != CFBooleanGetTypeID(),
+           let pid = Int32(number.stringValue), pid > 0 {
+            shellPID = pid
+        }
         accessibility = payload["accessibility"] as? Bool
         screenRecording = payload["screen_recording"] as? Bool
         openAtLogin = payload["open_at_login"] as? Bool
         version = (payload["version"] as? String).flatMap { $0.isEmpty ? nil : String($0.prefix(32)) }
         hotkey = (payload["hotkey"] as? String).flatMap { $0.isEmpty ? nil : String($0.prefix(16)) }
+    }
+
+    /// A key window belongs to the shell that will receive the command.
+    /// Never guess between two builds for an older core, or transfer
+    /// activation to a different process after a restart.
+    public func activationPID(in running: [(pid: Int32, bundleID: String?)]) -> Int32? {
+        guard app else { return nil }
+        let matches = running.filter {
+            $0.pid > 0 && ($0.bundleID == "com.arnav.neo" || $0.bundleID == "com.arnav.neo.preview")
+                && (shellPID == nil || shellPID == $0.pid)
+        }
+        return matches.count == 1 ? matches[0].pid : nil
     }
 }
 

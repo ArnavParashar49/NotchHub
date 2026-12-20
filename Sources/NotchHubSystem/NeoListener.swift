@@ -553,6 +553,11 @@ public final class NeoListener: NSObject, SystemListener {
         case "song_state": return songCard(payload).map { [.songCard($0)] } ?? []
         case "song_close": return [.card(.song, open: false)]
         case "woke": return [.woke] // summoned by hand (the hotkey, the tray)
+        case "keys_opening":
+            // This signal only dismisses the chat. The target always comes
+            // from shell status, never from the page or a command result.
+            guard (object["data"] as? [String: Any])?.isEmpty == true else { return [] }
+            return [.keysOpening]
         case "confirm":
             // NEO waits for an OK. Without an action id there is nothing an
             // answer could name: no buttons.

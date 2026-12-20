@@ -491,9 +491,17 @@ final class NotchWindow: NSPanel {
     /// window leave.
     private func handBackQuietKeys() {
         guard isKeyWindow, !needsInteraction else { return }
+        releaseKeysForExternalWindow()
+        log("quiet keys: given back")
+    }
+
+    /// A collapsed panel may still own the keyboard in the window server
+    /// even after AppKit was told it resigned. Drop that claim before
+    /// another app presents a window, without making the island key again.
+    func releaseKeysForExternalWindow() {
+        guard isVisible, !canBecomeKey else { return }
         orderOut(nil)
         orderFrontRegardless()
-        log("quiet keys: given back")
     }
 
     override func resignKey() {

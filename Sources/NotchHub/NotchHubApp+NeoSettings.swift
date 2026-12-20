@@ -124,10 +124,12 @@ extension NotchHubApp {
     /// macOS 14 an app comes forward with the keyboard only when the active
     /// one — NotchHub, just clicked — yields to it; without this, NEO's window
     /// could open with the user's typing still going nowhere.
-    private func yieldToNeoApp() {
+    func yieldToNeoApp() {
+        window.releaseKeysForExternalWindow()
         guard #available(macOS 14.0, *) else { return }
-        let path = URL(fileURLWithPath: NeoSettingsModel.appPath).standardizedFileURL.path
-        guard let neo = NSWorkspace.shared.runningApplications.first(where: { $0.bundleURL?.standardizedFileURL.path == path }) else { return }
+        let apps = NSWorkspace.shared.runningApplications.filter { !$0.isTerminated }
+        guard let pid = neoShellStatus?.activationPID(in: apps.map { ($0.processIdentifier, $0.bundleIdentifier) }),
+              let neo = apps.first(where: { $0.processIdentifier == pid }) else { return }
         NSApp.yieldActivation(to: neo)
     }
 
